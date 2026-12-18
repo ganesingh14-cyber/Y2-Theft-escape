@@ -179,7 +179,15 @@ export function GameView({
       if (!container) return;
       world.resize(container.clientWidth, container.clientHeight);
     };
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => handleResize())
+        : null;
+    if (resizeObserver) {
+      resizeObserver.observe(container);
+    }
     window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
 
     let frameId = 0;
     let disposed = false;
@@ -278,7 +286,11 @@ export function GameView({
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
       world.dispose();
       worldRef.current = null;
     };
@@ -302,17 +314,18 @@ export function GameView({
   };
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100 select-none">
+    <div className="relative w-full h-[100dvh] overflow-hidden bg-slate-950 text-slate-100 select-none touch-none">
       {/* Dedicated Three.js WebGL Mount Container */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
-      {/* Top-Left Minimalist HUD (Coins, Distance, Total) */}
-      <div className="pointer-events-none absolute top-4 left-4 z-10 flex flex-col gap-1.5">
-        <div className="flex items-center gap-3 px-3.5 py-2 rounded-lg bg-slate-950/80 border border-slate-800 text-sm font-mono-tabular">
+      {/* Top-Left Minimalist HUD (Coins, Distance, Total, Mobile Level Tag) */}
+      <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 max-w-[calc(100vw-180px)]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-slate-950/80 border border-slate-800 text-xs sm:text-sm font-mono-tabular">
+          <span className="sm:hidden font-bold text-amber-400">L{levelId}</span>
           {def.hasDistanceTracker && (
             <>
               <span>
-                Distance:{' '}
+                <span className="hidden sm:inline">Distance: </span>
                 <strong className="text-sky-400">
                   {hud.distanceMeters}/{def.totalMeters}m
                 </strong>
@@ -333,30 +346,30 @@ export function GameView({
         </div>
 
         {hud.copDistanceM !== null && (
-          <div className="inline-flex self-start px-3 py-1 rounded-md bg-rose-950/85 border border-rose-500/60 text-xs font-mono-tabular text-rose-200">
-            Officer behind: <strong className="ml-1 text-white">{hud.copDistanceM}m</strong>
+          <div className="inline-flex self-start px-2.5 py-1 rounded-md bg-rose-950/85 border border-rose-500/60 text-xs font-mono-tabular text-rose-200">
+            Officer: <strong className="ml-1 text-white">{hud.copDistanceM}m</strong>
           </div>
         )}
 
         {def.hasHelicopter && hud.exposure > 0.05 && (
-          <div className="inline-flex self-start px-3 py-1 rounded-md bg-rose-950/85 border border-rose-500/60 text-xs font-mono-tabular text-rose-200">
-            Spotlight lock: <strong className="ml-1 text-white">{Math.round(hud.exposure * 100)}%</strong>
+          <div className="inline-flex self-start px-2.5 py-1 rounded-md bg-rose-950/85 border border-rose-500/60 text-xs font-mono-tabular text-rose-200">
+            Spotlight: <strong className="ml-1 text-white">{Math.round(hud.exposure * 100)}%</strong>
           </div>
         )}
 
         {hud.hintMessage && (
-          <div className="inline-flex self-start px-3 py-1.5 rounded-md bg-amber-950/90 border border-amber-400/70 text-xs font-semibold text-amber-200">
+          <div className="inline-flex self-start px-2.5 py-1 rounded-md bg-amber-950/90 border border-amber-400/70 text-xs font-semibold text-amber-200">
             {hud.hintMessage}
           </div>
         )}
       </div>
 
       {/* Top-Right Compact Utility Icons */}
-      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+      <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => setCloseUp((v) => !v)}
-          className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
+          className="p-2 sm:p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
           title={closeUp ? 'Switch to wider view' : 'Switch to close-up camera'}
           aria-label={closeUp ? 'Wide camera' : 'Close-up camera'}
         >
@@ -365,7 +378,7 @@ export function GameView({
         <button
           type="button"
           onClick={() => setShowTouchPad((v) => !v)}
-          className={`p-2.5 rounded-lg border transition-colors cursor-pointer ${
+          className={`p-2 sm:p-2.5 rounded-lg border transition-colors cursor-pointer ${
             showTouchPad
               ? 'bg-amber-500 text-slate-950 border-amber-400'
               : 'bg-slate-950/80 border-slate-800 text-slate-200 hover:text-white'
@@ -378,7 +391,7 @@ export function GameView({
         <button
           type="button"
           onClick={startFreshRun}
-          className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
+          className="p-2 sm:p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
           title="Restart level (R)"
           aria-label="Restart level"
         >
@@ -387,7 +400,7 @@ export function GameView({
         <button
           type="button"
           onClick={onToggleMute}
-          className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
+          className="p-2 sm:p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
           aria-label={muted ? 'Unmute audio' : 'Mute audio'}
         >
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -395,30 +408,34 @@ export function GameView({
         <button
           type="button"
           onClick={onExitToTitle}
-          className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-semibold text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-semibold text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
         >
           <Home className="w-4 h-4" />
           <span className="hidden sm:inline">Menu</span>
         </button>
       </div>
 
-      {/* Bottom-Center Subtle Objective & Controls */}
-      <div className="pointer-events-none hidden md:flex absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-lg bg-slate-950/75 border border-slate-800/90 text-xs text-slate-300 whitespace-nowrap">
+      {/* Bottom-Center Subtle Objective & Controls (Desktop) */}
+      <div className="pointer-events-none hidden lg:flex absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-lg bg-slate-950/75 border border-slate-800/90 text-xs text-slate-300 whitespace-nowrap">
         {def.objectiveText} · A/D or ←/→ Run · W/↑/Space Jump
       </div>
 
-      {/* Bottom-Right Level Tag */}
-      <div className="pointer-events-none absolute bottom-4 right-4 z-10 px-3 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-bold text-amber-400">
+      {/* Bottom-Right Level Tag (Desktop / when touch pad hidden) */}
+      <div
+        className={`pointer-events-none hidden sm:block absolute bottom-4 right-4 z-10 px-3 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-bold text-amber-400 ${
+          showTouchPad ? 'sm:hidden' : ''
+        }`}
+      >
         Level {levelId} · {def.title}
       </div>
 
-      {/* On-Screen Touch Controls */}
+      {/* Compact Fixed Corner Touch Controls */}
       {showTouchPad && (
         <>
-          <div className="absolute bottom-14 left-4 z-10 flex items-center gap-3">
+          <div className="fixed bottom-3 left-3 z-10 flex items-center gap-2">
             <button
               type="button"
-              className="touch-control w-16 h-14 rounded-xl bg-slate-950/85 active:bg-slate-800 border border-slate-700 flex items-center justify-center text-white"
+              className="touch-control w-12 h-11 sm:w-14 sm:h-12 rounded-xl bg-slate-950/75 active:bg-slate-800 border border-slate-700/90 flex items-center justify-center text-white"
               onPointerDown={(e) => {
                 e.preventDefault();
                 setLeftTouch(true);
@@ -428,11 +445,11 @@ export function GameView({
               onPointerCancel={() => setLeftTouch(false)}
               aria-label="Run Left"
             >
-              <ArrowLeft className="w-6 h-6" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <button
               type="button"
-              className="touch-control w-16 h-14 rounded-xl bg-slate-950/85 active:bg-slate-800 border border-slate-700 flex items-center justify-center text-white"
+              className="touch-control w-12 h-11 sm:w-14 sm:h-12 rounded-xl bg-slate-950/75 active:bg-slate-800 border border-slate-700/90 flex items-center justify-center text-white"
               onPointerDown={(e) => {
                 e.preventDefault();
                 setRightTouch(true);
@@ -442,14 +459,14 @@ export function GameView({
               onPointerCancel={() => setRightTouch(false)}
               aria-label="Run Right"
             >
-              <ArrowRight className="w-6 h-6" />
+              <ArrowRight className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="absolute bottom-14 right-4 z-10">
+          <div className="fixed bottom-3 right-3 z-10">
             <button
               type="button"
-              className="touch-control w-24 h-14 rounded-xl bg-amber-500 active:bg-amber-400 text-slate-950 font-bold flex items-center justify-center gap-1.5"
+              className="touch-control w-16 h-11 sm:w-20 sm:h-12 rounded-xl bg-amber-500/90 active:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-1"
               onPointerDown={(e) => {
                 e.preventDefault();
                 setJumpTouch(true);
@@ -459,7 +476,7 @@ export function GameView({
               onPointerCancel={() => setJumpTouch(false)}
               aria-label="Jump"
             >
-              <ArrowUp className="w-5 h-5" />
+              <ArrowUp className="w-4 h-4" />
               <span>JUMP</span>
             </button>
           </div>

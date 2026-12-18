@@ -483,11 +483,49 @@ export function createThreeWorld(
     renderer.compile(scene, camera);
   }
 
-  // Initial camera snap
+  // Initial camera snap & responsive viewport metrics
+  let currentAspect = width / height;
   const startWorldX = toWorldX(rt.player.x + rt.player.w / 2);
-  let camX = Math.max(4.5, Math.min(worldWidth - 4.5, startWorldX + 1.2));
-  let camY = 2.4;
-  let veluFacingAngle = 1.2;
+  let veluFacingAngle = -0.35;
+
+  const getResponsiveCameraTargets = (aspect: number, closeUp: boolean) => {
+    // Widen FOV slightly on narrow/portrait screens so horizontal view stays generous without tiny sprites
+    const targetFov = aspect < 0.85 ? 50 : aspect < 1.15 ? 44 : 38;
+    if (Math.abs(camera.fov - targetFov) > 0.1) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+
+    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    // Guarantee minimum horizontal world units visible ahead/around Velu even on narrow mobile screens
+    const desiredMinWidth = closeUp ? (aspect < 1 ? 9.6 : 10.6) : 13.8;
+    const desiredMinHeight = closeUp ? 6.1 : 7.8;
+
+    const zForWidth = desiredMinWidth / (2 * tanHalfFov * Math.max(0.38, aspect));
+    const zForHeight = desiredMinHeight / (2 * tanHalfFov);
+    const targetZ = THREE.MathUtils.clamp(Math.max(zForWidth, zForHeight), 8.8, 22.5);
+
+    // Compute actual visible half-width so camera clamps cleanly inside level bounds
+    const visibleHalfW = Math.min(worldWidth * 0.45, targetZ * tanHalfFov * aspect);
+
+    // Look ahead more on wide screens, slightly centered on portrait so player & oncoming obstacles are both visible
+    const lookAhead = aspect < 0.85 ? 1.45 : closeUp ? 1.15 : 1.75;
+    // Raise look target slightly on portrait so ground sits comfortably above bottom touch controls
+    const baseY = (closeUp ? 2.15 : 2.75) + (aspect < 0.85 ? 0.55 : 0);
+
+    return { targetZ, visibleHalfW, lookAhead, baseY };
+  };
+
+  const initialCam = getResponsiveCameraTargets(currentAspect, true);
+  let camX = Math.max(
+    Math.min(worldWidth / 2, initialCam.visibleHalfW * 0.85),
+    Math.min(
+      Math.max(worldWidth / 2, worldWidth - initialCam.visibleHalfW * 0.85),
+      startWorldX + initialCam.lookAhead
+    )
+  );
+  let camY = initialCam.baseY;
+  let camZCurrent = initialCam.targetZ;
 
   const update = (currRt: LevelRuntime, dt: number, closeUp: boolean) => {
     const p = currRt.player;
@@ -637,23 +675,30 @@ export function createThreeWorld(
       heliRig.spotPool.scale.setScalar(beamRad / 1.3);
     }
 
-    // Close-up smooth camera follow + subtle screen shake
-    const desiredCamX = Math.max(
-      4.5,
-      Math.min(worldWidth - 4.5, vx + (closeUp ? 1.05 : 1.7))
+    // Responsive close-up smooth camera follow + subtle screen shake
+    const { targetZ, visibleHalfW, lookAhead, baseY } = getResponsiveCameraTargets(
+      currentAspect,
+      closeUp
     );
-    const desiredCamY = (closeUp ? 2.15 : 2.8) + vy * 0.52;
-    const camZ = closeUp ? 9.0 : 12.6;
+    const minCamX = Math.min(worldWidth / 2, visibleHalfW * 0.85);
+    const maxCamX = Math.max(worldWidth / 2, worldWidth - visibleHalfW * 0.85);
+    const desiredCamX = Math.max(minCamX, Math.min(maxCamX, vx + lookAhead));
+    const desiredCamY = baseY + vy * 0.52;
 
     camX = THREE.MathUtils.damp(camX, desiredCamX, 8, dt);
     camY = THREE.MathUtils.damp(camY, desiredCamY, 7, dt);
+    camZCurrent = THREE.MathUtils.damp(camZCurrent, targetZ, 7, dt);
 
     const shakeX = currRt.shakeTimer > 0 ? (Math.random() - 0.5) * currRt.shakeTimer * 0.7 : 0;
     const shakeY = currRt.shakeTimer > 0 ? (Math.random() - 0.5) * currRt.shakeTimer * 0.7 : 0;
 
-    _camTargetPos.set(camX + shakeX, camY + shakeY, camZ);
+    _camTargetPos.set(camX + shakeX, camY + shakeY, camZCurrent);
     camera.position.copy(_camTargetPos);
-    _camLookAt.set(camX + (closeUp ? 0.35 : 0.4), camY - 0.85, 0);
+    _camLookAt.set(
+      camX + (closeUp ? 0.35 : 0.4),
+      camY - (currentAspect < 0.85 ? 0.65 : 0.85),
+      0
+    );
     camera.lookAt(_camLookAt);
 
     // Move shadow key light with camera so shadows stay sharp everywhere in the level
@@ -664,9 +709,10 @@ export function createThreeWorld(
   };
 
   const resize = (w: number, h: number) => {
-    const safeW = Math.max(320, w);
-    const safeH = Math.max(240, h);
-    camera.aspect = safeW / safeH;
+    const safeW = Math.max(240, w);
+    const safeH = Math.max(200, h);
+    currentAspect = safeW / safeH;
+    camera.aspect = currentAspect;
     camera.updateProjectionMatrix();
     renderer.setSize(safeW, safeH);
   };
