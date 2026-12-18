@@ -1,0 +1,6 @@
+{
+  "name": "Y2 Theft Escape",
+  "description": "Help innocent watchman Velu escape a bank frame-up across 4 action-packed 2D platformer levels and reach the CCTV terminal to prove his innocence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
