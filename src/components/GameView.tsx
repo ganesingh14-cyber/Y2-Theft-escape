@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   Gamepad2,
   Home,
+  Maximize,
   Maximize2,
+  Minimize,
   Minimize2,
   RotateCcw,
   ShieldAlert,
@@ -18,6 +20,7 @@ import { createLevelRuntime, InputState, stepLevel } from '../game/engine';
 import { LEVELS } from '../game/levels';
 import { createThreeWorld, ThreeWorldController } from '../game/threeScene';
 import { LevelId, LevelRuntime, PlayPhase, SaveData } from '../game/types';
+import { useFullscreenToggle } from '../utils/fullscreen';
 
 interface GameViewProps {
   levelId: LevelId;
@@ -49,6 +52,7 @@ export function GameView({
   onExitToTitle,
 }: GameViewProps) {
   const def = LEVELS[levelId];
+  const { isFullscreen, toggleFullscreen } = useFullscreenToggle();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<ThreeWorldController | null>(null);
   const runtimeRef = useRef<LevelRuntime>(createLevelRuntime(def));
@@ -119,8 +123,10 @@ export function GameView({
     const onKeyDown = (e: KeyboardEvent) => {
       soundEngine.unlock();
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        if (e.code === 'ArrowLeft') e.preventDefault();
         keysRef.current.left = true;
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        if (e.code === 'ArrowRight') e.preventDefault();
         keysRef.current.right = true;
       } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
@@ -404,6 +410,15 @@ export function GameView({
           aria-label={muted ? 'Unmute audio' : 'Mute audio'}
         >
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+        </button>
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className="p-2 sm:p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
+          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+        >
+          {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
         </button>
         <button
           type="button"
